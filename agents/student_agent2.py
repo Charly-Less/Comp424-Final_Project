@@ -150,9 +150,9 @@ class StudentAgent(Agent):
         
         
         owners, sizes = top_view(board)
-        score =  self.line_potential(owners, player, opponent) 
+        score =  (self.line_potential(owners, player, opponent) 
         + self.threat_score(owners, sizes, reserves, player, opponent)
-        + self.uncover_risk(board, owners, sizes, player, opponent)
+        + self.uncover_risk(board, owners, sizes, player, opponent))
             
         self.eval_cache[key] = score
         return score     
