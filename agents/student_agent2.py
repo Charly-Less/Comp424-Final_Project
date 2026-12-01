@@ -274,7 +274,7 @@ class StudentAgent(Agent):
                 # with an unfair comparison of partially explored candidates.
                 
                 #find the 10 best moves and only explore these moves for the next level
-                ordered = ordered[:10]
+                # ordered = ordered[:10]
                 best_move, moves = move, ordered
                 self.completed_depth = depth
                 self.last_score = score

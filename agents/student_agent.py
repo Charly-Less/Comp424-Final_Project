@@ -74,7 +74,7 @@ class StudentAgent(Agent):
         return -1
     
     def count_threats(self, owners, sizes, reserves, who, other):
-        """Lines where blue has 3 and can complete the 4th next turn."""
+        """Lines where 'who' has 3 and can complete the 4th next turn."""
         n = 0 # number of threats
         biggest = self.largest_in_reserve(reserves, who)
         for line in LINES[WIN_LENGTH]: # List of every possible winning line on the board
