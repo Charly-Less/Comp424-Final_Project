@@ -150,9 +150,9 @@ class StudentAgent(Agent):
         
         
         owners, sizes = top_view(board)
-        score =  self.line_potential(owners, player, opponent) 
+        score =  (self.line_potential(owners, player, opponent) 
         + self.threat_score(owners, sizes, reserves, player, opponent)
-        + self.uncover_risk(board, owners, sizes, player, opponent)
+        + self.uncover_risk(board, owners, sizes, player, opponent))
             
         self.eval_cache[key] = score
         return score     
@@ -274,7 +274,7 @@ class StudentAgent(Agent):
                 # with an unfair comparison of partially explored candidates.
                 
                 #find the 10 best moves and only explore these moves for the next level
-                ordered = ordered[:10]
+                # ordered = ordered[:10]
                 best_move, moves = move, ordered
                 self.completed_depth = depth
                 self.last_score = score
