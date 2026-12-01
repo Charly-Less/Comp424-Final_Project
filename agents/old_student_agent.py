@@ -6,22 +6,22 @@ from helpers import (Move, get_valid_moves, execute_move, check_winner,
 from constants import *
 import numpy as np
 import time
-from collections import deque
+
 WIN_SCORE = 1000000
-MAX_DEPTH = 20
+MAX_DEPTH = 6
 TIME_MARGIN = 0.25
-# seed to test: 266688
+
 
 class SearchTimeout(Exception):
     """Stop the unfinished iteration and keep the last complete result."""
 
-@register_agent("student_agent2")          # do not change this string
+@register_agent("student_agent")          # do not change this string
 class StudentAgent(Agent):
     def __init__(self):
         """Set up your agent. This runs once per game, before the first move, and must finish
         within INIT_TIME_LIMIT seconds."""
         super().__init__()
-        self.name = "StudentAgent2"
+        self.name = "StudentAgent"
         self.turns = 0
         self.completed_depth = 0
         self.nodes = 0
@@ -31,8 +31,6 @@ class StudentAgent(Agent):
         self.last_step_seconds = 0.0
         self._deadline = float("inf")
         self._preferred = {}
-        self.eval_cache = {}
-        
 
     def compute_line_potential(self,line, owners,player,opponent):
         """ Computes the line potential score for one line"""
@@ -40,7 +38,7 @@ class StudentAgent(Agent):
 
         my_count = 0
         opp_count = 0
-        multiplier = [0,5,20,100,500]
+        multiplier = [0,5,20,100]
         for r,c in line:
             if owners[r,c] == OBSTACLE:
                 return 0
@@ -58,13 +56,15 @@ class StudentAgent(Agent):
             return -multiplier[opp_count]
      
 
-    def line_potential(self,owners,player,opponent):
+    def line_potential(self,board,player,opponent):
         """Sums the line_potential for all lines"""
+
+
+        owners, sizes = top_view(board)
         score = 0
         for line in LINES[WIN_LENGTH]:
             score += self.compute_line_potential(line,owners,player,opponent)
         return score  
-    
     
     def largest_in_reserve(self, reserves, who):
         """Largest piece size 'who' can still place"""
@@ -74,7 +74,7 @@ class StudentAgent(Agent):
         return -1
     
     def count_threats(self, owners, sizes, reserves, who, other):
-        """Lines where blue has 3 and can complete the 4th next turn."""
+        """Lines where 'who' has 3 and can complete the 4th next turn."""
         n = 0 # number of threats
         biggest = self.largest_in_reserve(reserves, who)
         for line in LINES[WIN_LENGTH]: # List of every possible winning line on the board
@@ -98,64 +98,28 @@ class StudentAgent(Agent):
             score -=250
         return score
     
+
     def uncover_risk(self, board, owners, sizes, player, opponent):
-        """
-        Penalty for our pieces covering opponent pieces in important lines.
-        """
+        """Penalty for our top pieces that are stuck covering opponent where they can win."""
         penalty = 0
-
-        for line in LINES[WIN_LENGTH]:
-            cells = [owners[r, c] for r, c in line]
-
-            if OBSTACLE in cells:
+        for line in LINES[WIN_LENGTH]: # Go through all 10 possible winning lines
+            cells = [owners[r,c] for r,c in line] # Make a list of who owns the top of each of the line's 4 squares
+            if OBSTACLE in cells or cells.count(opponent) != 3: # Skip if they don't have 3 of 4 squares, or if the obstacle is there
                 continue
-
-            for r, c in line:
-
-                # We only care about our top pieces
-                if owners[r, c] != player:
-                    continue
-
-                below = [
-                    board[r, c, s]
-                    for s in range(sizes[r, c])
-                    if board[r, c, s] != EMPTY
-                ]
-
-                if not below or below[-1] != opponent:
-                    continue
-
-                # Imagine our piece wasn't there
-                opp_count = cells.count(opponent)
-
-                if opp_count == 3:
-                    penalty -= 100      # immediate win revealed
-
-                elif opp_count == 2:
-                    penalty -= 30       # creates strong threat
-
-                elif opp_count == 1:
-                    penalty -= 10       # mild danger
-
+            r,c = next((r,c) for r,c in line if owners[r,c] != opponent) # Find 4th square and store its row and column 
+            if owners[r,c] != player: # If 4th square isn't yours on top, skip
+                continue
+            below = [board[r,c,s] for s in range(sizes[r,c]) if board[r,c,s] != EMPTY] # List the pieces under your top piece - if large covers opponent's small, below = [2]
+            if below and below[-1] == opponent: # Checks if something underneath at all, below[-1] is the biggest piece under yours, if opponents lifting would complete their line
+                penalty -= 30 
         return penalty
 
     def evaluate(self, board, reserves, player, opponent):
         """Overall evaluation: line potential + threats + uncover risk."""
-        key = state_key(board, reserves, player)
-
-        cached = self.eval_cache.get(key)
-        if cached is not None:
-            self.eval_cache_hits += 1
-            return cached
-        
-        
         owners, sizes = top_view(board)
-        score =  (self.line_potential(owners, player, opponent) 
-        + self.threat_score(owners, sizes, reserves, player, opponent)
-        + self.uncover_risk(board, owners, sizes, player, opponent))
-            
-        self.eval_cache[key] = score
-        return score     
+        return (self.line_potential(board, player, opponent)
+                + self.threat_score(owners, sizes, reserves, player, opponent)
+                + self.uncover_risk(board, owners, sizes, player, opponent))
 
     def _check_time(self):
         if time.perf_counter() >= self._deadline:
@@ -217,7 +181,6 @@ class StudentAgent(Agent):
                 beta = min(beta, value)
             if alpha >= beta:
                 self.cutoffs += 1
-                
                 break
         # These are move-order hints only, never cached score bounds.
         if len(self._preferred) < 10000:
@@ -228,7 +191,7 @@ class StudentAgent(Agent):
         alpha = float("-inf")
         best_move = moves[0]
         scored_moves = []
-        for i, move in enumerate(moves):
+        for move in moves:
             self._check_time()
             child_board, child_reserves = copy_state(board, reserves)
             execute_move(child_board, child_reserves, player, move, ALLOW_MOVES)
@@ -256,10 +219,6 @@ class StudentAgent(Agent):
         self.timed_out = False
         self.last_score = None
         self._preferred = {}
-        self.preferred_hits = 0
-        self.eval_cache.clear()
-        self.eval_cache_hits = 0
-        
         # With board moves enabled, the framework calls us on every turn.
         # The placement-only variant ends before the 100-ply cap matters.
         ply = 2 * self.turns + player - 1 if ALLOW_MOVES else 0
@@ -267,32 +226,17 @@ class StudentAgent(Agent):
         moves = get_valid_moves(board, reserves, player, ALLOW_MOVES)
         best_move = moves[0]  # the framework calls step only with legal moves
         try:
-            for depth in range(2, MAX_DEPTH + 1,1):
+            for depth in range(1, MAX_DEPTH + 1):
                 move, score, ordered = self._search_root(
                     board, reserves, player, moves, depth, ply)
                 # Commit only a complete iteration. A timeout cannot replace it
                 # with an unfair comparison of partially explored candidates.
-                
-                #find the 10 best moves and only explore these moves for the next level
-                # ordered = ordered[:10]
                 best_move, moves = move, ordered
                 self.completed_depth = depth
                 self.last_score = score
-                
-                #uncomment for move statistics
-                #print(len(moves))
-                #print(
-                    #f"Player {player}: depth={self.completed_depth}, "
-                    #f"score={self.last_score}, "
-                    #f"nodes={self.nodes}, "
-                    #f"cutoffs={self.cutoffs}, "
-                    #f"cache_eval_hits={(self.eval_cache_hits)}, "
-                    #)
-                
                 if abs(score) >= WIN_SCORE:
                     break
         except SearchTimeout:
             self.timed_out = True
         self.last_step_seconds = time.perf_counter() - start
-        #print(f"time={self.last_step_seconds:.3f}s, ")
         return best_move
