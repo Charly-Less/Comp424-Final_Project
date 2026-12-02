@@ -8,7 +8,7 @@ PLAYER_1 = "student_agent"
 PLAYER_2 = "alphabeta_agent"
 
 SEED_START = 1
-SEED_END = 100  # inclusive
+SEED_END = 75  # inclusive
 
 # ======================
 # Simulations
