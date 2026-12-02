@@ -2,14 +2,15 @@
 from agents.agent import Agent
 from store import register_agent
 from helpers import (Move, get_valid_moves, execute_move, check_winner,
-                     check_endgame, random_move, copy_state, top_view, LINES, state_key)
+                     copy_state, top_view, LINES, state_key)
 from constants import *
-import numpy as np
 import time
-from collections import deque
 WIN_SCORE = 1000000
 MAX_DEPTH = 20
-TIME_MARGIN = 0.25
+TIME_MARGIN = 0.35
+CONTEMPT = 50       # reaching the ply cap counts as slightly worse than even
+TEMPO_BONUS = 5000  # a completable line for the side to move is a near-win
+EVAL_CACHE_MAX = 200000  # bounds memory and the cost of clearing the cache
 # seed to test: 266688
 
 class SearchTimeout(Exception):
@@ -32,7 +33,8 @@ class StudentAgent(Agent):
         self._deadline = float("inf")
         self._preferred = {}
         self.eval_cache = {}
-        
+        self.eval_cache_hits = 0
+
 
     def compute_line_potential(self,line, owners,player,opponent):
         """ Computes the line potential score for one line"""
@@ -79,7 +81,7 @@ class StudentAgent(Agent):
         biggest = self.largest_in_reserve(reserves, who)
         for line in LINES[WIN_LENGTH]: # List of every possible winning line on the board
             cells = [owners[r,c] for r,c in line] # owners = who owns top piece on each square
-            if OBSTACLE in cells or cells.count(who) != 3: # OBSTACLE = blocked square
+            if OBSTACLE in cells or cells.count(who) != WIN_LENGTH - 1: # OBSTACLE = blocked square
                 continue
             r,c = next((r,c) for r,c in line if owners[r,c] != who)
             if owners[r,c] == EMPTY:
@@ -88,9 +90,14 @@ class StudentAgent(Agent):
                 n += 1
         return n
     
-    def threat_score(self, owners, sizes, reserves, player, opponent):
+    def threat_score(self, owners, sizes, reserves, player, opponent, to_move):
         mine = self.count_threats(owners, sizes, reserves, player, opponent)
         theirs = self.count_threats(owners, sizes, reserves, opponent, player)
+        # Whoever moves next can complete any open threat immediately.
+        if to_move == player and mine:
+            return TEMPO_BONUS
+        if to_move == opponent and theirs:
+            return -TEMPO_BONUS
         score = 50 * mine - 60 * theirs # Opponent threats mean more because their threat means we might lose, so blocking is more important
         if mine >= 2: # If 2 or more threats at once, opponent can only block one per turn, so will probably win
             score += 200
@@ -102,12 +109,15 @@ class StudentAgent(Agent):
         """
         Penalty for our pieces covering opponent pieces in important lines.
         """
+        if not ALLOW_MOVES:
+            return 0  # pieces never move, so nothing can be uncovered
         penalty = 0
 
         for line in LINES[WIN_LENGTH]:
             cells = [owners[r, c] for r, c in line]
 
-            if OBSTACLE in cells:
+            # Our other pieces in the line still block it after an uncover.
+            if OBSTACLE in cells or cells.count(player) != 1:
                 continue
 
             for r, c in line:
@@ -139,9 +149,9 @@ class StudentAgent(Agent):
 
         return penalty
 
-    def evaluate(self, board, reserves, player, opponent):
+    def evaluate(self, board, reserves, player, opponent, to_move):
         """Overall evaluation: line potential + threats + uncover risk."""
-        key = state_key(board, reserves, player)
+        key = state_key(board, reserves, to_move)
 
         cached = self.eval_cache.get(key)
         if cached is not None:
@@ -151,10 +161,11 @@ class StudentAgent(Agent):
         
         owners, sizes = top_view(board)
         score =  (self.line_potential(owners, player, opponent) 
-        + self.threat_score(owners, sizes, reserves, player, opponent)
+        + self.threat_score(owners, sizes, reserves, player, opponent, to_move)
         + self.uncover_risk(board, owners, sizes, player, opponent))
             
-        self.eval_cache[key] = score
+        if len(self.eval_cache) < EVAL_CACHE_MAX:
+            self.eval_cache[key] = score
         return score     
 
     def _check_time(self):
@@ -183,7 +194,11 @@ class StudentAgent(Agent):
             return WIN_SCORE + depth if winner == root_player else -WIN_SCORE - depth
         # A line on the last allowed move still wins before the draw check.
         if ply >= MAX_PLIES:
-            return 0
+            return -CONTEMPT
+        # Evaluate before generating moves: leaves are most of the tree.
+        if depth == 0 and ALLOW_MOVES:
+            return self.evaluate(board, reserves, root_player, 3 - root_player,
+                                 current_player)
 
         moves = get_valid_moves(board, reserves, current_player, ALLOW_MOVES)
         if not moves:
@@ -195,7 +210,8 @@ class StudentAgent(Agent):
             return self.minimax(board, reserves, max(0, depth - 1), alpha, beta,
                                 3 - current_player, root_player, ply + 1)
         if depth == 0:
-            return self.evaluate(board, reserves, root_player, 3 - root_player)
+            return self.evaluate(board, reserves, root_player, 3 - root_player,
+                                 current_player)
 
         key = state_key(board, reserves, current_player)
         moves = self._ordered_moves(board, moves, current_player,
@@ -256,7 +272,6 @@ class StudentAgent(Agent):
         self.timed_out = False
         self.last_score = None
         self._preferred = {}
-        self.preferred_hits = 0
         self.eval_cache.clear()
         self.eval_cache_hits = 0
         
@@ -295,4 +310,8 @@ class StudentAgent(Agent):
             self.timed_out = True
         self.last_step_seconds = time.perf_counter() - start
         #print(f"time={self.last_step_seconds:.3f}s, ")
+        # Temporary diagnostic: remove before submitting.
+        if self.last_step_seconds > STEP_TIME_LIMIT:
+            print(f"SLOW: {self.last_step_seconds:.2f}s depth={self.completed_depth} "
+                  f"nodes={self.nodes} cache={len(self.eval_cache)}")
         return best_move
