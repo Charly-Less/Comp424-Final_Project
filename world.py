@@ -332,7 +332,21 @@ class World:
                 self.step()
         finally:
             for seat, runner in ((1, self.runner_1), (2, self.runner_2)):
-                try:                                 # one broken runner must not keep the other running
+                try:  
+                    from pathlib import Path
+                    import pandas as pd
+                    stats = [] 
+                    if hasattr(runner.agent, "stats"):
+                        for row in runner.agent.stats:
+                            row["seed"] = self.seed
+                        stats.extend(runner.agent.stats)  
+                        print('Saving Stats')
+                        pd.DataFrame(stats).to_csv(
+                            "results.csv",
+                            mode="a",
+                            header=not Path("results.csv").exists(),
+                            index=False,
+                        )                            # one broken runner must not keep the other running
                     runner.stop()
                     st = runner.stats()
                     self.record.max_rss_mb[seat] = st.get("max_rss_mb")

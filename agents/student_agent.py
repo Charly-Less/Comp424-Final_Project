@@ -32,6 +32,14 @@ class StudentAgent(Agent):
         self._deadline = float("inf")
         self._preferred = {}
         self.eval_cache = {}
+        self.leaf_nodes = 0
+        self.last_breadth = 0
+        self.preferred_cutoffs = 0
+        self.stats = []
+        self.game_number = 0
+        self.obstacle = None
+
+        self.stats = []
         
 
     def compute_line_potential(self,line, owners,player,opponent):
@@ -180,14 +188,17 @@ class StudentAgent(Agent):
         self.nodes += 1
         winner = check_winner(board, 3 - current_player, WIN_LENGTH)
         if winner:
+            self.leaf_nodes += 1
             return WIN_SCORE + depth if winner == root_player else -WIN_SCORE - depth
         # A line on the last allowed move still wins before the draw check.
         if ply >= MAX_PLIES:
+            self.leaf_nodes += 1
             return 0
 
         moves = get_valid_moves(board, reserves, current_player, ALLOW_MOVES)
         if not moves:
             if ALLOW_MOVES:
+                self.leaf_nodes +=1
                 return (-WIN_SCORE - depth if current_player == root_player
                         else WIN_SCORE + depth)
             if not get_valid_moves(board, reserves, 3 - current_player, ALLOW_MOVES):
@@ -195,6 +206,7 @@ class StudentAgent(Agent):
             return self.minimax(board, reserves, max(0, depth - 1), alpha, beta,
                                 3 - current_player, root_player, ply + 1)
         if depth == 0:
+            self.leaf_nodes += 1
             return self.evaluate(board, reserves, root_player, 3 - root_player)
 
         key = state_key(board, reserves, current_player)
@@ -216,6 +228,9 @@ class StudentAgent(Agent):
             else:
                 beta = min(beta, value)
             if alpha >= beta:
+                preferred = self._preferred.get(key)
+                if move == preferred:
+                    self.preferred_cutoffs += 1
                 self.cutoffs += 1
                 
                 break
@@ -251,11 +266,13 @@ class StudentAgent(Agent):
         start = time.perf_counter()
         self._deadline = start + max(0.0, STEP_TIME_LIMIT - TIME_MARGIN)
         self.nodes = 0
+        self.leaf_nodes = 0
         self.cutoffs = 0
         self.completed_depth = 0
         self.timed_out = False
         self.last_score = None
         self._preferred = {}
+        self.preferred_cutoffs = 0
         self.preferred_hits = 0
         self.eval_cache.clear()
         self.eval_cache_hits = 0
@@ -265,9 +282,10 @@ class StudentAgent(Agent):
         ply = 2 * self.turns + player - 1 if ALLOW_MOVES else 0
         self.turns += 1
         moves = get_valid_moves(board, reserves, player, ALLOW_MOVES)
+        root_moves = len(moves)
         best_move = moves[0]  # the framework calls step only with legal moves
         try:
-            for depth in range(2, MAX_DEPTH + 1,1):
+            for depth in range(1, MAX_DEPTH + 1):
                 move, score, ordered = self._search_root(
                     board, reserves, player, moves, depth, ply)
                 # Commit only a complete iteration. A timeout cannot replace it
@@ -276,9 +294,16 @@ class StudentAgent(Agent):
                 #find the 10 best moves and only explore these moves for the next level
                 # ordered = ordered[:10]
                 best_move, moves = move, ordered
+
+                ## add statistics 
                 self.completed_depth = depth
                 self.last_score = score
+                self.last_breadth = len(moves)
+                owners, _ = top_view(board)
+                obs = np.argwhere(owners == OBSTACLE)
+                self.obstacle_pos = tuple(obs[0])
                 
+
                 #uncomment for move statistics
                 #print(len(moves))
                 #print(
@@ -295,4 +320,34 @@ class StudentAgent(Agent):
             self.timed_out = True
         self.last_step_seconds = time.perf_counter() - start
         #print(f"time={self.last_step_seconds:.3f}s, ")
+        
+
+        self.stats.append({
+            "obstacle_row": self.obstacle_pos[0],
+            "obstacle_col": self.obstacle_pos[1],
+
+            "turn": self.turns,
+            "ply": ply,
+            "player": player,
+            "agent": self.name,
+
+            "last_depth_completed": self.completed_depth,
+            "root_moves" : root_moves,
+
+            "nodes": self.nodes,
+            "leaf_nodes": self.leaf_nodes,
+
+            "cutoffs": self.cutoffs,
+            "preferred_cutoffs": self.preferred_cutoffs,
+            "cache_hits": self.eval_cache_hits,
+
+            "big_reserve": reserves[player][LARGE],
+            "medium_reserve": reserves[player][MEDIUM],
+            "small_reserve": reserves[player][SMALL],
+
+            "score": self.last_score,
+            "move_time": self.last_step_seconds,
+            "timed_out": self.timed_out
+        })
+        
         return best_move
