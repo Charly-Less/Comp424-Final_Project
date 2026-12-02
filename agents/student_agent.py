@@ -310,8 +310,4 @@ class StudentAgent(Agent):
             self.timed_out = True
         self.last_step_seconds = time.perf_counter() - start
         #print(f"time={self.last_step_seconds:.3f}s, ")
-        # Temporary diagnostic: remove before submitting.
-        if self.last_step_seconds > STEP_TIME_LIMIT:
-            print(f"SLOW: {self.last_step_seconds:.2f}s depth={self.completed_depth} "
-                  f"nodes={self.nodes} cache={len(self.eval_cache)}")
         return best_move
