@@ -280,17 +280,13 @@ class StudentAgent(Agent):
         """Search progressively deeper and return the last finished result."""
         start = time.perf_counter()
         self._deadline = start + max(0.0, STEP_TIME_LIMIT - TIME_MARGIN)
-        self.nodes = 0
-        self.leaf_nodes = 0
-        self.cutoffs = 0
+        
         self.completed_depth = 0
         self.timed_out = False
         self.last_score = None
         self._preferred = {}
-        self.preferred_cutoffs = 0
-        self.preferred_hits = 0
         self.eval_cache.clear()
-        self.eval_cache_hits = 0
+        
         
         # With board moves enabled, the framework calls us on every turn.
         # The placement-only variant ends before the 100-ply cap matters.
@@ -301,6 +297,11 @@ class StudentAgent(Agent):
         best_move = moves[0]  # the framework calls step only with legal moves
         try:
             for depth in range(1, MAX_DEPTH + 1):
+                self.nodes = 0
+                self.leaf_nodes = 0
+                self.cutoffs = 0
+                self.preferred_cutoffs = 0
+                self.eval_cache_hits = 0
                 move, score, ordered = self._search_root(
                     board, reserves, player, moves, depth, ply)
                 # Commit only a complete iteration. A timeout cannot replace it
@@ -349,12 +350,12 @@ class StudentAgent(Agent):
             "last_depth_completed": self.completed_depth,
             "root_moves" : root_moves,
 
-            "nodes": self.nodes,
-            "leaf_nodes": self.leaf_nodes,
+            "nodes (last completed depth)": self.nodes,
+            "leaf_nodes (last completed depth)": self.leaf_nodes,
 
-            "cutoffs": self.cutoffs,
-            "preferred_cutoffs": self.preferred_cutoffs,
-            "cache_hits": self.eval_cache_hits,
+            "cutoffs (last completed depth)": self.cutoffs,
+            "preferred_cutoffs (last completed depth)": self.preferred_cutoffs,
+            "cache_hits (last completed depth)": self.eval_cache_hits,
 
             "big_reserve": reserves[player][LARGE],
             "medium_reserve": reserves[player][MEDIUM],
