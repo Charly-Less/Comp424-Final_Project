@@ -1,27 +1,33 @@
-import pandas as pd
 import subprocess
 import sys
 
-for seed in range(1,125):
+# ======================
+# Configuration
+# ======================
+PLAYER_1 = "student_agent"
+PLAYER_2 = "alphabeta_agent"
 
-    subprocess.run(
-        [
-            sys.executable,
-            "simulator.py",
-            "--player_1", "student_agent",
-            "--player_2", "alphabeta_agent",
-            "--seed", str(seed),
-        ],
-        check=True,
-    )
+SEED_START = 1
+SEED_END = 100  # inclusive
 
-    subprocess.run(
-        [
-            sys.executable,
-            "simulator.py",
-            "--player_1", "alphabeta_agent",
-            "--player_2", "student_agent",
-            "--seed", str(seed),
-        ],
-        check=True,
-    )
+# ======================
+# Simulations
+# ======================
+for seed in range(SEED_START, SEED_END + 1):
+
+    matchups = [
+        (PLAYER_1, PLAYER_2),
+        (PLAYER_2, PLAYER_1),  # swap sides
+    ]
+
+    for p1, p2 in matchups:
+        subprocess.run(
+            [
+                sys.executable,
+                "simulator.py",
+                "--player_1", p1,
+                "--player_2", p2,
+                "--seed", str(seed),
+            ],
+            check=True,
+        )

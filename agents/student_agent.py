@@ -5,6 +5,7 @@ from helpers import (Move, get_valid_moves, execute_move, check_winner,
                      copy_state, top_view, LINES, state_key)
 from constants import *
 import time
+import numpy as np
 WIN_SCORE = 1000000
 MAX_DEPTH = 20
 TIME_MARGIN = 0.35
@@ -40,8 +41,6 @@ class StudentAgent(Agent):
         self.stats = []
         self.game_number = 0
         self.obstacle = None
-
-        self.stats = []
 
 
     def compute_line_potential(self,line, owners,player,opponent):
