@@ -74,7 +74,7 @@ class StudentAgent(Agent):
         return -1
     
     def count_threats(self, owners, sizes, reserves, who, other):
-        """Lines where blue has 3 and can complete the 4th next turn."""
+        """Lines where who has 3 and can complete the 4th next turn."""
         n = 0 # number of threats
         biggest = self.largest_in_reserve(reserves, who)
         for line in LINES[WIN_LENGTH]: # List of every possible winning line on the board
@@ -84,7 +84,7 @@ class StudentAgent(Agent):
             r,c = next((r,c) for r,c in line if owners[r,c] != who)
             if owners[r,c] == EMPTY:
                 n += 1
-            elif owners[r,c] == other and sizes[r,c] < biggest: # opponents piece is on top of 4th square and their piece is smaller than the largest pieces we have in reserve 
+            elif owners[r,c] == other and sizes[r,c] < biggest: # Opponents piece is on top of 4th square and their piece is smaller than the largest pieces we have in reserve 
                 n += 1
         return n
     
@@ -267,13 +267,13 @@ class StudentAgent(Agent):
         moves = get_valid_moves(board, reserves, player, ALLOW_MOVES)
         best_move = moves[0]  # the framework calls step only with legal moves
         try:
-            for depth in range(2, MAX_DEPTH + 1,1):
+            for depth in range(1, MAX_DEPTH + 1):
                 move, score, ordered = self._search_root(
                     board, reserves, player, moves, depth, ply)
                 # Commit only a complete iteration. A timeout cannot replace it
                 # with an unfair comparison of partially explored candidates.
                 
-                #find the 10 best moves and only explore these moves for the next level
+                # Find the 10 best moves and only explore these moves for the next level
                 # ordered = ordered[:10]
                 best_move, moves = move, ordered
                 self.completed_depth = depth
