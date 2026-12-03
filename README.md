@@ -10,7 +10,7 @@ Python script used to run the simulations. It computes summary statistics, win r
 ### `results.csv`
 Stores per-move statistics collected from simulation runs. This dataset is used as the basis for all quantitative analyses of section 3.3 of the written report.
 
-### `Result-Analysis.ipynb`
+### `Result-Analysis-Final.ipynb`
 Summarizes the dataset statistics stated in the written report.
 
 ## StudentAgent Modifications
