@@ -5,3 +5,7 @@
 - name: "Your full name as it appears on your transcript"
   mcgill_id: "Your McGill ID"
   email: "email@mail.mcgill.ca"
+
+- name: "Lessard, Charles-Étienne"
+  mcgill_id: "261182337"
+  email: "charles-etienne.lessard@main.mcgill.ca"
