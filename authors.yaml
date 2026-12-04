@@ -1,11 +1,11 @@
-- name: "Ramez Atassi"
-  mcgill_id: "261149911"
-  email: "ramez.atassi@mail.mcgill.ca"
+- name: "Lessard, Charles-Étienne"
+  mcgill_id: "261182337"
+  email: "charles-etienne.lessard@mail.mcgill.ca"
 
 - name: "Garnett, Madeleine"
   mcgill_id: "261136121"
   email: "madeleine.garnett@mail.mcgill.ca"
-
-- name: "Lessard, Charles-Étienne"
-  mcgill_id: "261182337"
-  email: "charles-etienne.lessard@mail.mcgill.ca"
+  
+- name: "Ramez Atassi"
+  mcgill_id: "261149911"
+  email: "ramez.atassi@mail.mcgill.ca"
